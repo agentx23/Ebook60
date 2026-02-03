@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2c3e50">
+    <title>Offline - Science eBook</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.jpg">
+    <style>
+        .offline-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            text-align: center;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .offline-icon {
+            font-size: 5rem;
+            margin-bottom: 2rem;
+            animation: bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        .offline-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .offline-action-btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .offline-action-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .cached-content {
+            margin-top: 3rem;
+            text-align: left;
+            max-width: 600px;
+        }
+        
+        .cached-chapters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        
+        .chapter-card {
+            padding: 1rem;
+            border-radius: 8px;
+            background: var(--card-bg);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .connection-status {
+            display: inline-block;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            background: var(--error-color);
+            color: white;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+        
+        .retry-spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 0.5rem;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="offline-container">
+        <div class="offline-icon">📚</div>
+        
+        <div class="connection-status" id="connectionStatus">
+            <span id="statusIcon">📵</span> You're Offline
+        </div>
+        
+        <h1>Don't worry, you can still read!</h1>
+        <p>Your cached content is available below. When you're back online, your progress will sync automatically.</p>
+        
+        <div class="offline-actions">
+            <button class="offline-action-btn primary" onclick="window.location.href='./index.html'">
+                <span>🏠</span> Go Home
+            </button>
+            <button class="offline-action-btn" onclick="retryConnection()" id="retryBtn">
+                <span id="retryIcon">🔄</span> Retry Connection
+            </button>
+            <button class="offline-action-btn" onclick="window.location.href='#'" onclick="clearCache()">
+                <span>🗑️</span> Clear Cache
+            </button>
+        </div>
+        
+        <div class="cached-content">
+            <h2>📖 Available Offline Content</h2>
+            <div class="cached-chapters" id="cachedChapters">
+                <!-- Chapters will be populated by JavaScript -->
+            </div>
+        </div>
+        
+        <div style="margin-top: 3rem; padding: 1rem; background: var(--card-bg); border-radius: 8px;">
+            <p><strong>💡 Tip:</strong> Install this app for better offline experience. Look for the "Add to Home Screen" option in your browser menu.</p>
+        </div>
+    </div>
+
+    <script>
+        // Connection monitoring
+        function updateConnectionStatus() {
+            const statusEl = document.getElementById('connectionStatus');
+            const statusIcon = document.getElementById('statusIcon');
+            const isOnline = navigator.onLine;
+            
+            if (isOnline) {
+                statusEl.innerHTML = '<span id="statusIcon">🌐</span> Back Online!';
+                statusEl.style.background = '#4CAF50';
+                
+                // Redirect to home after 2 seconds
+                setTimeout(() => {
+                    window.location.href = './index.html';
+                }, 2000);
+            } else {
+                statusEl.innerHTML = '<span id="statusIcon">📵</span> You\'re Offline';
+                statusEl.style.background = '#f44336';
+            }
+        }
+        
+        // Retry connection
+        function retryConnection() {
+            const retryBtn = document.getElementById('retryBtn');
+            const retryIcon = document.getElementById('retryIcon');
+            
+            retryBtn.disabled = true;
+            retryIcon.innerHTML = '<div class="retry-spinner"></div>';
+            
+            if (navigator.onLine) {
+                updateConnectionStatus();
+            } else {
+                setTimeout(() => {
+                    retryBtn.disabled = false;
+                    retryIcon.innerHTML = '🔄';
+                    updateConnectionStatus();
+                }, 3000);
+            }
+        }
+        
+        // Display cached chapters
+        async function displayCachedChapters() {
+            const cachedChaptersEl = document.getElementById('cachedChapters');
+            
+            try {
+                const cache = await caches.open('ebook-v2');
+                const keys = await cache.keys();
+                
+                const chapters = {
+                    'Home': './index.html',
+                    'Chapter 1': './chapter1.html',
+                    'Chapter 2': './chapter2.html',
+                    'Chapter 3': './chapter3.html'
+                };
+                
+                let html = '';
+                for (const [title, url] of Object.entries(chapters)) {
+                    const cached = keys.some(key => key.url.includes(url));
+                    if (cached) {
+                        html += `
+                            <div class="chapter-card">
+                                <h3>${title}</h3>
+                                <button onclick="window.location.href='${url}'" 
+                                        style="margin-top: 0.5rem; padding: 0.5rem 1rem;">
+                                    Read Now →
+                                </button>
+                            </div>
+                        `;
+                    }
+                }
+                
+                cachedChaptersEl.innerHTML = html || '<p>No cached content found.</p>';
+            } catch (error) {
+                cachedChaptersEl.innerHTML = '<p>Unable to load cached content.</p>';
+            }
+        }
+        
+        // Clear cache
+        async function clearCache() {
+            if (confirm('Clear all cached data? You\'ll need internet to reload content.')) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(key => caches.delete(key)));
+                localStorage.clear();
+                alert('Cache cleared! Reloading...');
+                location.reload();
+            }
+        }
+        
+        // Initialize
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+        
+        updateConnectionStatus();
+        displayCachedChapters();
+        
+        // Check connection every 5 seconds
+        setInterval(updateConnectionStatus, 5000);
+    </script>
+</body>
+</html>
